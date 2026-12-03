@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>满电下坡段 · 动力回收关卡</title>
+  <link rel="preload" href="./src/fonts/NotoSansSC-subset.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="./src/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand"><span class="dot"></span> REGEN / 满电下坡段</div>
+      <nav class="tabs" aria-label="视图">
+        <button class="tab" data-view="start" aria-current="page">入口</button>
+        <button class="tab" data-view="game">赛道</button>
+        <button class="tab" data-view="bench">试车台</button>
+      </nav>
+    </header>
+
+    <main>
+      <!-- ============================== ENTRY ============================== -->
+      <section class="view" id="view-start" data-view="start">
+        <div class="hero">
+          <div class="hero-copy">
+            <p class="eyebrow">动力回收 · 独立关卡</p>
+            <h1>满电下坡段</h1>
+            <p class="lede">
+              1.2 km、8% 长下坡，坡顶电池满电出发。踏板一按到底，制动力先看电池还能不能吃下：
+              能回收就回收，吃不下就当场交还机械制动。右侧能量账随车同步结算。
+            </p>
+            <div class="entry-actions">
+              <button class="primary" id="start-full">
+                <strong>满电入坡</strong>
+                <span>0.20 kWh · 零回收余量，全机械制动</span>
+              </button>
+              <button class="primary alt" id="start-near">
+                <strong>接近满电入坡</strong>
+                <span>0.15 kWh · 先回收，充满即刻交接</span>
+              </button>
+            </div>
+            <p class="hint">选起点即出发 · 空格暂停/继续 · ↑↓ 调踏板 · [ ] 换回收档</p>
+          </div>
+
+          <figure class="hero-figure" aria-label="下坡路段示意图">
+            <canvas id="hero-canvas" width="900" height="520"></canvas>
+            <figcaption>满电下坡段 · 8% 平均坡度 · 落差 96 m</figcaption>
+          </figure>
+        </div>
+
+        <div class="entry-cards">
+          <article class="card">
+            <h3>规则一句话</h3>
+            <p>回收力 = min(踏板需求, 电机扭矩上限, 电池接受功率上限, 剩余电量上限)。剩下多少，机械制动同一步补多少。</p>
+          </article>
+          <article class="card">
+            <h3>结算看什么</h3>
+            <p>轮端耗功 = 回收轮端功 + 机械制动功；入包储能 = 回收轮端功 × 效率。储能增量永远不会超过轮端耗功。</p>
+          </article>
+          <article class="card">
+            <h3>试车台</h3>
+            <p>满电与接近满电两个起点各跑一遍同一段坡，分开核算储能与机械制动；并载入手算参考例逐项核验。</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- ============================== GAME ============================== -->
+      <section class="view" id="view-game" data-view="game" hidden>
+        <div class="game-grid">
+          <div class="stage">
+            <canvas id="track-canvas" width="1000" height="600"></canvas>
+            <div class="stage-overlay">
+              <div class="chip" id="stage-mode">满电入坡</div>
+              <div class="chip ghost" id="stage-status">准备</div>
+            </div>
+            <div class="stage-controls">
+              <button class="primary sm" id="btn-run">开始</button>
+              <button class="ghost sm" id="btn-step">单步 +2 m</button>
+              <button class="ghost sm" id="btn-finish">直接结算</button>
+              <button class="ghost sm" id="btn-reset">重置</button>
+              <label class="speed-mul">
+                倍率
+                <select id="speed-mul">
+                  <option value="1">1×</option>
+                  <option value="2">2×</option>
+                  <option value="4">4×</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <aside class="hud">
+            <div class="hud-top">
+              <div class="stat">
+                <label>车速</label>
+                <b id="hud-speed">20.0</b><span class="unit">m/s</span>
+              </div>
+              <div class="stat">
+                <label>里程</label>
+                <b id="hud-dist">0</b><span class="unit">/ 1200 m</span>
+              </div>
+              <div class="stat">
+                <label>坡度</label>
+                <b id="hud-grade">−8%</b>
+              </div>
+            </div>
+
+            <div class="soc">
+              <div class="soc-head">
+                <label>电池 SOC</label>
+                <b id="hud-soc">0.200</b><span class="unit">kWh</span>
+                <span class="soc-pct" id="hud-soc-pct">100%</span>
+              </div>
+              <div class="soc-bar"><div id="soc-fill"></div></div>
+              <div class="soc-foot">
+                <span>余量 <b id="hud-headroom">0 Wh</b></span>
+                <span id="hud-steps-full">已满 · 不可回收</span>
+              </div>
+            </div>
+
+            <div class="control-block">
+              <label class="row-label">回收档 <span id="lvl-name">高档</span></label>
+              <div class="seg" id="regen-levels" role="group" aria-label="回收档">
+                <button data-level="0">关</button>
+                <button data-level="1">低</button>
+                <button data-level="2">中</button>
+                <button data-level="3" class="on">高</button>
+              </div>
+            </div>
+
+            <div class="control-block">
+              <label class="row-label">踏板 <span id="pedal-val">18%</span> <span class="muted">（制动力需求）</span></label>
+              <input type="range" id="pedal" min="0" max="100" step="1" value="18" aria-label="踏板" />
+            </div>
+
+            <div class="split">
+              <div class="split-head">
+                <label>当前制动力分配</label>
+                <span id="limiter" class="badge">—</span>
+              </div>
+              <div class="split-bar">
+                <div class="regen-seg" id="split-regen"></div>
+                <div class="mech-seg" id="split-mech"></div>
+              </div>
+              <div class="split-legend">
+                <span><i class="sw regen"></i>回收 <b id="split-regen-n">0</b> N</span>
+                <span><i class="sw mech"></i>机械 <b id="split-mech-n">0</b> N</span>
+                <span>需求 <b id="split-demand-n">0</b> N</span>
+              </div>
+            </div>
+
+            <div class="ledger">
+              <div class="ledger-head">
+                <h4>回收能量账</h4>
+                <span class="tiny">同步</span>
+              </div>
+              <table>
+                <tbody>
+                  <tr><td>轮端耗功</td><td id="led-wheel">0.000 MJ</td></tr>
+                  <tr><td>回收轮端功</td><td id="led-regenwheel">0.000 MJ</td></tr>
+                  <tr><td>入包储能</td><td id="led-stored">0.000 kWh</td></tr>
+                  <tr><td>机械制动功</td><td id="led-mech">0.000 MJ</td></tr>
+                  <tr class="sep"><td>储能 / 轮端</td><td id="led-ratio">0.0%</td></tr>
+                  <tr><td>校核残差</td><td id="led-residual">—</td></tr>
+                </tbody>
+              </table>
+              <p class="checkline" id="led-check">储能增量 ≤ 轮端耗功</p>
+            </div>
+          </aside>
+        </div>
+
+        <div class="settle" id="settle" hidden>
+          <div class="settle-head">
+            <h3>本次结算</h3>
+            <span id="settle-mode" class="badge">—</span>
+          </div>
+          <div class="settle-grid" id="settle-grid"></div>
+          <p class="settle-note" id="settle-note"></p>
+          <div class="settle-actions">
+            <button class="primary sm" id="btn-save">保存这次账本</button>
+            <button class="ghost sm" id="btn-bench">去试车台重开本例</button>
+            <button class="ghost sm" id="btn-again">再跑一次</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================== BENCH ============================== -->
+      <section class="view" id="view-bench" data-view="bench" hidden>
+        <div class="bench-head">
+          <div>
+            <p class="eyebrow">赛道试车台</p>
+            <h2>重开满电下坡段</h2>
+            <p class="lede">
+              从工程文件载入手算参考例，重跑满电与接近满电两个起点，分开核对储能与机械制动，
+              并把核验结果和当时的输入一起留档。
+            </p>
+          </div>
+          <div class="bench-actions">
+            <button class="primary" id="bench-run">重开并核验</button>
+            <button class="ghost" id="bench-save" disabled>保存核验结果与输入</button>
+          </div>
+        </div>
+
+        <div class="bench-cols">
+          <section class="panel">
+            <h3>两个起点 · 同一段坡</h3>
+            <div class="run-tables" id="run-tables">
+              <p class="muted pad">尚未运行。</p>
+            </div>
+          </section>
+
+          <section class="panel">
+            <h3>核验清单 <span id="bench-count" class="badge">—</span></h3>
+            <ul class="checklist" id="checklist">
+              <li class="muted pad">等待运行。</li>
+            </ul>
+          </section>
+        </div>
+
+        <section class="panel">
+          <h3>手算参考例 <span class="badge">engineering/ref-case.json</span></h3>
+          <div class="hand-grid">
+            <div>
+              <h4>输入</h4>
+              <pre id="hand-inputs" class="code">载入中…</pre>
+            </div>
+            <div>
+              <h4>预期回收能量账</h4>
+              <table class="mini" id="hand-expected"></table>
+            </div>
+            <div class="hand-derivation">
+              <h4>手算步骤</h4>
+              <ol id="hand-steps"></ol>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h3>已保存记录 <span id="saved-count" class="badge">0</span></h3>
+          <div id="saved-list" class="saved-list"><p class="muted pad">暂无记录。</p></div>
+        </section>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <span>模型：src/physics.js · 手算例与核验：engineering/ref-case.json + src/verify-reference.js</span>
+      <span id="foot-ok" class="ok">—</span>
+    </footer>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

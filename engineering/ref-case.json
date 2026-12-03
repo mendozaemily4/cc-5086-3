@@ -1,0 +1,133 @@
+{
+  "schema": "regen-ref-case/v1",
+  "title": "满电下坡段 · 手算参考例",
+  "note": "所有数值都能用纸笔复核。负载一步 = 2 m。力单位 N，能量 J（另注 kWh），距离 m，速度 m/s。",
+  "track": {
+    "name": "满电下坡段",
+    "length_m": 1200,
+    "grade_pct": 8,
+    "height_drop_m": 96
+  },
+  "vehicle": {
+    "mass_kg": 1800,
+    "wheel_radius_m": 0.40,
+    "drag_coeff_n_per_mps2": 0.30,
+    "rolling_coeff": 0.012,
+    "motor_ratio": 9.0,
+    "motor_max_torque_nm": 20,
+    "regen_efficiency": 0.90,
+    "pack_capacity_kwh": 0.20,
+    "pack_accept_w": 7200,
+    "max_brake_force_n": 6000,
+    "step_m": 2.0,
+    "gravity_m_s2": 9.81
+  },
+  "hand": {
+    "description": "单步手算例：20 m/s 入坡，踏板固定在 18%，SOC 起点 0.198 kWh（距满 0.002 kWh）。一步 2 m。",
+    "inputs": {
+      "start_speed_m_s": 20.0,
+      "pedal": 0.18,
+      "regen_level": 3,
+      "soc_start_kwh": 0.198,
+      "steps": 1
+    },
+    "derivation": [
+      "需求制动力 = 0.18 × 6000 = 1080 N",
+      "电机扭矩上限 = (20 N·m × 9) / 0.40 m = 450 N",
+      "电池接受上限 = 7200 W ÷ (20 m/s × 0.90) = 400 N",
+      "SOC 余量上限 = (0.002 kWh × 3.6e6 J/kWh) ÷ (2 m × 0.90) = 4000 N",
+      "回收力 = min(1080, 450, 400, 4000) = 400 N（受电池接受功率限制）",
+      "机械制动力 = 1080 − 400 = 680 N，同一步内交还",
+      "轮端耗功 = 1080 × 2 m = 2160 J",
+      "其中回收轮端 = 400 × 2 = 800 J；机械 = 680 × 2 = 1360 J；800 + 1360 = 2160 J，无遗漏",
+      "入包储能 = 800 J × 0.90 = 720 J = 0.0002 kWh",
+      "SOC 0.198 → 0.1982 kWh"
+    ],
+    "expected": {
+      "demand_n": 1080,
+      "torque_cap_n": 450,
+      "power_cap_n": 400,
+      "soc_cap_n": 4000,
+      "regen_force_n": 400,
+      "mech_force_n": 680,
+      "wheel_energy_j": 2160,
+      "regen_wheel_j": 800,
+      "stored_j": 720,
+      "mech_j": 1360,
+      "soc_after_kwh": 0.1982,
+      "limiter": "power"
+    }
+  },
+  "runs": [
+    {
+      "id": "full",
+      "label": "满电入坡",
+      "description": "SOC 起点正好满：没有任何回收余量，全部制动力交给机械系统。",
+      "inputs": {
+        "soc_start_kwh": 0.20,
+        "pedal": 0.18,
+        "regen_level": 3,
+        "start_speed_m_s": 20.0,
+        "steps": 600
+      },
+      "expected": {
+        "steps": 600,
+        "wheel_energy_j": 1296000,
+        "regen_wheel_j": 0,
+        "mech_j": 1296000,
+        "stored_j": 0,
+        "soc_end_kwh": 0.20,
+        "conservation_residual_j": 0
+      }
+    },
+    {
+      "id": "near",
+      "label": "接近满电入坡",
+      "description": "SOC 起点 0.15 kWh：先回收 0.18 MJ 充满余下的 0.05 kWh，之后交还机械。",
+      "inputs": {
+        "soc_start_kwh": 0.15,
+        "pedal": 0.18,
+        "regen_level": 3,
+        "start_speed_m_s": 20.0,
+        "steps": 600
+      },
+      "expected": {
+        "steps": 600,
+        "wheel_energy_j": 1296000,
+        "regen_wheel_j": 200000,
+        "mech_j": 1096000,
+        "stored_j": 180000,
+        "soc_end_kwh": 0.20,
+        "conservation_residual_j": 0,
+        "stored_plus_mech_j": 1276000
+      }
+    }
+  ],
+  "checks": [
+    {
+      "id": "saturation",
+      "statement": "电池饱和时优先留出余量：SOC 已满则回收力恰为 0，未满时回收到满即止。",
+      "assert": "full.regen_wheel_j == 0 且 near.soc_end_kwh == 0.20 且两例 soc_end_kwh 均不超过 0.20"
+    },
+    {
+      "id": "mech-handback",
+      "statement": "未满足的扭矩在同一步实时交还机械制动。",
+      "assert": "每步 regen_force_n + mech_force_n == demand_n"
+    },
+    {
+      "id": "storage-not-exceed-wheel",
+      "statement": "储能增量不超过轮端耗功。",
+      "assert": "stored_j <= wheel_energy_j（严格：stored_j + mech_j <= wheel_energy_j）"
+    },
+    {
+      "id": "wheel-compensation",
+      "statement": "以轮端减速和回收能量核对补偿：重力做功 + 动能变化 = 轮端耗功 + 阻力耗散。",
+      "assert": "|gravity_work_j + delta_kinetic_j - wheel_energy_j - resist_j| <= 1 J"
+    },
+    {
+      "id": "hand-receipt",
+      "statement": "手算例的回收能量账与程序逐项一致。",
+      "assert": "hand.expected 全部字段与程序结果一致（容差 1e-6）"
+    }
+  ]
+}
