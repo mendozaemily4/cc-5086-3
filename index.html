@@ -14,6 +14,7 @@
       <nav class="tabs" aria-label="视图">
         <button class="tab" data-view="start" aria-current="page">入口</button>
         <button class="tab" data-view="game">赛道</button>
+        <button class="tab" data-view="hybrid">混动制动</button>
         <button class="tab" data-view="bench">试车台</button>
       </nav>
     </header>
@@ -182,6 +183,79 @@
             <button class="ghost sm" id="btn-again">再跑一次</button>
           </div>
         </div>
+      </section>
+
+      <!-- ============================== HYBRID ============================== -->
+      <section class="view" id="view-hybrid" data-view="hybrid" hidden>
+        <div class="bench-head">
+          <div>
+            <p class="eyebrow">赛道试车台 · 混联制动</p>
+            <h2>两种分摊策略 · 同一驾驶输入</h2>
+            <p class="lede">
+              两次同踏板重刹（电池将满 / 后轴抓地骤降）+ 电量回落与刹车热衰减组合段，
+              两套策略共用同一条踏板与附着输入，逐项核验制动距离、电量、热峰与轮速滑移，并守同一条停车线。
+            </p>
+          </div>
+          <div class="bench-actions">
+            <button class="primary" id="hybrid-run">重开并核验</button>
+            <button class="ghost" id="hybrid-save" disabled>保存对比与输入</button>
+          </div>
+        </div>
+
+        <section class="panel">
+          <h3>试车台输入 <span class="badge">满电下坡段工程例</span></h3>
+          <div class="hybrid-inputs">
+            <label>起点 SOC（kWh）
+              <input type="number" id="hb-soc" min="0" max="0.2" step="0.005" value="0.20" />
+            </label>
+            <label>起点车速（m/s）
+              <input type="number" id="hb-speed" min="1" max="40" step="1" value="25" />
+            </label>
+            <label>附件回落功率（W）
+              <input type="number" id="hb-fallback" min="0" max="5000" step="100" value="1500" />
+            </label>
+            <label>低附着区后轴 μ
+              <input type="number" id="hb-mu" min="0.02" max="1" step="0.01" value="0.08" />
+            </label>
+            <div class="hybrid-input-actions">
+              <button class="ghost sm" id="hb-apply">替换输入并重算能量账</button>
+              <button class="ghost sm" id="hb-reset">恢复初始样例</button>
+            </div>
+          </div>
+          <p class="hint" id="hb-input-note">替换任一项后点「重算」，回收能量账、账差最大地点与默认选择都会跟着重算。</p>
+        </section>
+
+        <section class="panel">
+          <h3>策略选择 <span class="badge" id="hb-default-badge">默认 —</span></h3>
+          <div class="seg hybrid-strategy" id="hb-strategy" role="group" aria-label="分摊策略">
+            <button data-strategy="regen-first" class="on">优先回收再机械补足</button>
+            <button data-strategy="margin-split">制动余量分段回收</button>
+          </div>
+          <p class="hint" id="hb-reco"></p>
+        </section>
+
+        <section class="panel">
+          <h3>同输入对比 · 制动距离 / 电量 / 热峰 / 滑移</h3>
+          <div class="run-tables" id="hb-cards">
+            <p class="muted pad">尚未运行。</p>
+          </div>
+        </section>
+
+        <section class="bench-cols">
+          <section class="panel">
+            <h3>真实入弯位置 · 轮速滑移与剩余能量</h3>
+            <div id="hb-corners"><p class="muted pad">尚未运行。</p></div>
+          </section>
+          <section class="panel">
+            <h3>回收能量账差异最大地点</h3>
+            <div id="hb-delta"><p class="muted pad">尚未运行。</p></div>
+          </section>
+        </section>
+
+        <section class="panel">
+          <h3>核验清单 <span id="hb-count" class="badge">—</span></h3>
+          <ul class="checklist" id="hb-checklist"><li class="muted pad">等待运行。</li></ul>
+        </section>
       </section>
 
       <!-- ============================== BENCH ============================== -->

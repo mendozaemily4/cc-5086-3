@@ -1,0 +1,208 @@
+{
+  "schema": "hybrid-ref-case/v1",
+  "title": "混动制动 · 两策略同一驾驶输入核验例",
+  "note": "同一踏板与后轴附着输入，分别用「优先回收再机械补足」和「制动余量分段回收」重跑。力 N、能量 J（另注 kWh）、距离 m、速度 m/s、温度 °C。一步 = 2 m。",
+  "vehicle": {
+    "mass_kg": 1800,
+    "wheel_radius_m": 0.40,
+    "drag_coeff_n_per_mps2": 0.30,
+    "rolling_coeff": 0.012,
+    "motor_ratio": 9.0,
+    "motor_max_torque_nm": 20,
+    "regen_efficiency": 0.90,
+    "pack_capacity_kwh": 0.20,
+    "pack_accept_w": 7200,
+    "max_brake_force_n": 6000,
+    "step_m": 2.0,
+    "gravity_m_s2": 9.81,
+    "wheelbase_m": 2.7,
+    "cg_height_m": 0.55,
+    "front_static_load": 0.58,
+    "mech_bias_rear": 0.35,
+    "mu_front": 1.0,
+    "mu_rear_dry": 1.0,
+    "mu_rear_low": 0.08,
+    "margin_reserve": 0.85,
+    "abs_slip_target": 0.10,
+    "thermal_mass_j_per_k": 2500,
+    "cool_per_sec": 0.004,
+    "ambient_c": 20,
+    "fade_start_c": 300,
+    "fade_per_100k": 0.35,
+    "min_fade_factor": 0.25,
+    "fallback_w": 1500,
+    "regen_min_speed_m_s": 1.0
+  },
+  "track": {
+    "name": "混动制动试车台赛道",
+    "length_m": 1600,
+    "grade_pct": 8,
+    "stop_line_m": 1500,
+    "start_speed_m_s": 25.0,
+    "soc_start_kwh": 0.20,
+    "corner_markers_m": [520, 780]
+  },
+  "pedal_segments": [
+    { "id": "hard-1", "from_m": 0, "to_m": 150, "pedal": 0.45, "mu_rear": 1.0,
+      "label": "重刹一 · 电池将满（与重刹二同踏板）" },
+    { "id": "coast", "from_m": 150, "to_m": 460, "pedal": 0.0, "mu_rear": 1.0,
+      "label": "滑行 · 附件耗电回落，回收窗口重新打开" },
+    { "id": "hard-2", "from_m": 460, "to_m": 560, "pedal": 0.45, "mu_rear": 0.08,
+      "label": "重刹二 · 同踏板，后轴可用抓地力骤降" },
+    { "id": "turn-in", "from_m": 560, "to_m": 700, "pedal": 0.30, "mu_rear": 0.08,
+      "label": "真实入弯段 · 由轮速核验滑移" },
+    { "id": "combo", "from_m": 700, "to_m": 1500, "pedal": 0.30, "mu_rear": 1.0,
+      "label": "组合段 · 电量回落 + 刹车热衰减 · 共守停车线" }
+  ],
+  "margin_segments": [
+    { "pedal_up_to": 0.15, "regen_share": 0.10 },
+    { "pedal_up_to": 0.50, "regen_share": 0.08 },
+    { "pedal_up_to": 1.001, "regen_share": 0.05 }
+  ],
+  "hand": {
+    "description": "混动手算例：25 m/s、踏板 40%（需求 2400 N）、SOC 0.15 kWh、干燥路面、无附件耗电，一步 2 m。",
+    "inputs": {
+      "start_speed_m_s": 25.0,
+      "pedal": 0.40,
+      "soc_start_kwh": 0.15,
+      "mu_rear": 1.0,
+      "steps": 1,
+      "fallback_w": 0
+    },
+    "derivation_regen_first": [
+      "需求制动力 = 0.40 × 6000 = 2400 N",
+      "电机扭矩上限 = (20 × 9) / 0.40 = 450 N",
+      "电池接受上限 = 7200 ÷ (25 × 0.90) = 320 N",
+      "电量余量上限 = (0.05 kWh × 3.6e6) ÷ (2 × 0.90) = 100000 N",
+      "优先回收：回收力 = min(2400, 450, 320, 100000) = 320 N（受电池功率限制）",
+      "机械需求 = 2400 − 320 = 2080 N；按 35% 后轴 bias：后 728 N、前 1352 N，均远小于轴抓地",
+      "轮端耗功 = 2400 × 2 = 4800 J = 回收 640 J + 机械 4160 J",
+      "入包储能 = 640 × 0.90 = 576 J"
+    ],
+    "derivation_margin_split": [
+      "踏板 40% 落在 0.15–0.50 段，余量策略目标回收份额 = 0.08",
+      "目标回收力 = 2400 × 0.08 = 192 N（低于扭矩 450、功率 320、SOC 100000 上限，按踏板生效）",
+      "机械需求 = 2400 − 192 = 2208 N；后 772.8 N、前 1435.2 N",
+      "轮端耗功 = 4800 J = 回收 384 J + 机械 4416 J",
+      "入包储能 = 384 × 0.90 = 345.6 J（< 优先回收的 576 J）"
+    ],
+    "expected": {
+      "regen-first": {
+        "demand_n": 2400,
+        "torque_cap_n": 450,
+        "power_cap_n": 320,
+        "soc_cap_n": 100000,
+        "regen_request_n": 320,
+        "regen_force_n": 320,
+        "mech_force_n": 2080,
+        "mech_front_n": 1352,
+        "mech_rear_n": 728,
+        "wheel_energy_j": 4800,
+        "regen_wheel_j": 640,
+        "mech_j": 4160,
+        "stored_j": 576,
+        "limiter": "power",
+        "window": "open",
+        "v_next": 24.938341
+      },
+      "margin-split": {
+        "demand_n": 2400,
+        "torque_cap_n": 450,
+        "power_cap_n": 320,
+        "soc_cap_n": 100000,
+        "regen_request_n": 192,
+        "regen_force_n": 192,
+        "mech_force_n": 2208,
+        "mech_front_n": 1435.2,
+        "mech_rear_n": 772.8,
+        "wheel_energy_j": 4800,
+        "regen_wheel_j": 384,
+        "mech_j": 4416,
+        "stored_j": 345.6,
+        "limiter": "pedal",
+        "window": "open",
+        "v_next": 24.938341
+      }
+    }
+  },
+  "runs": [
+    {
+      "id": "first",
+      "strategy": "regen-first",
+      "label": "优先回收再机械补足",
+      "expected": {
+        "steps": 629,
+        "stop_distance_m": 1257.884198,
+        "holds_stop_line": true,
+        "soc_end_kwh": 0.197458,
+        "stored_j": 122957.82,
+        "regen_wheel_j": 136619.8,
+        "mech_j": 1794571.757,
+        "wheel_energy_j": 1931191.557,
+        "demand_energy_j": 1931191.557,
+        "unmet_j": 0,
+        "fallback_j": 132109.276,
+        "peak_brake_temp_c": 429.402,
+        "brake_temp_front_c": 418.224,
+        "brake_temp_rear_c": 198.559,
+        "slip_steps": 120,
+        "slip_distance_m": 240,
+        "slip_events": 120,
+        "conservation_residual_j": 0,
+        "window_counts": { "open": 473, "closed-soc": 1, "closed-speed": 0, "closed-pedal": 155 },
+        "corners": [
+          { "distance_m": 520, "v": 24.4263, "ke_j": 536980.296, "soc_kwh": 0.197993, "slip_events_so_far": 30 },
+          { "distance_m": 780, "v": 18.562, "ke_j": 310092.553, "soc_kwh": 0.199955, "slip_events_so_far": 120 }
+        ]
+      }
+    },
+    {
+      "id": "second",
+      "strategy": "margin-split",
+      "label": "制动余量分段回收",
+      "expected": {
+        "steps": 691,
+        "stop_distance_m": 1380.475059,
+        "holds_stop_line": true,
+        "soc_end_kwh": 0.192739,
+        "stored_j": 113611.154,
+        "regen_wheel_j": 126234.615,
+        "mech_j": 1930828.766,
+        "wheel_energy_j": 2057063.381,
+        "demand_energy_j": 2151855.106,
+        "unmet_j": 94791.725,
+        "fallback_j": 139751.039,
+        "peak_brake_temp_c": 449.568,
+        "brake_temp_front_c": 439.388,
+        "brake_temp_rear_c": 217.069,
+        "slip_steps": 0,
+        "slip_distance_m": 0,
+        "slip_events": 0,
+        "conservation_residual_j": 0,
+        "window_counts": { "open": 534, "closed-soc": 1, "closed-speed": 1, "closed-pedal": 155 },
+        "corners": [
+          { "distance_m": 520, "v": 25.2502, "ke_j": 573816.923, "soc_kwh": 0.196555, "slip_events_so_far": 0 },
+          { "distance_m": 780, "v": 21.0271, "ke_j": 397926.605, "soc_kwh": 0.19996, "slip_events_so_far": 0 }
+        ]
+      }
+    }
+  ],
+  "expected_max_delta": {
+    "distance_m": 1257.884198,
+    "stored_delta_j": 25157.866,
+    "regen_delta_j": 27953.185,
+    "mech_delta_j": 66630.097
+  },
+  "default_strategy": "regen-first",
+  "checks": [
+    { "id": "same-input", "statement": "两策略使用逐米一致的踏板与后轴附着输入。", "assert": "controlsAt(d) 对两策略返回相同 pedal、mu_rear" },
+    { "id": "hard-events-same-pedal", "statement": "两次重刹踏板相同（0.45），一次将满、一次后轴抓地骤降。", "assert": "hard-1 与 hard-2 pedal 均为 0.45，mu_rear 分别为 1.0 与 0.08" },
+    { "id": "stop-line", "statement": "电量回落+热衰减组合段，两策略都在 1500 m 停车线前停住。", "assert": "stop_distance_m <= 1500 对两策略成立" },
+    { "id": "slip", "statement": "由轮速核验侧滑：低附着区优先回收触发 ABS 滑移，余量分段不超包线。", "assert": "first.slip_steps = 120 且 second.slip_steps = 0" },
+    { "id": "corner-energy", "statement": "由真实入弯位置核验剩余能量（动能 + SOC）。", "assert": "520 m、780 m 标记处快照速度/动能/SOC 与 expected 一致" },
+    { "id": "storage-not-exceed-wheel", "statement": "储能增量不超过轮端耗功。", "assert": "stored_j <= wheel_energy_j，且单步 stored + mech <= wheel" },
+    { "id": "conservation", "statement": "重力做功 + 动能变化 = 轮端耗功 + 阻力耗散（含未施加需求单列）。", "assert": "|residual| <= 1 J，且 demand = wheel + unmet" },
+    { "id": "window", "statement": "满电入坡立即制动回收窗口关闭（回收力 0），回落打开窗口。", "assert": "满电首步 window=closed-soc 且 regen=0；滑行后 window=open" },
+    { "id": "recommendation", "statement": "同守停车线时按回电与热峰决定默认：优先回收回电更多、热峰更低。", "assert": "default_strategy = regen-first" }
+  ]
+}

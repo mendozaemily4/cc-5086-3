@@ -4,6 +4,7 @@
 
 import * as P from "./physics.js";
 import { verifyCase } from "./verify-core.js";
+import { initHybrid } from "./hybrid-ui.js";
 
 const $ = (id) => document.getElementById(id);
 const CANVAS_FONT = '"Noto Sans SC Subset", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
@@ -882,7 +883,8 @@ function renderSaved() {
     const top = document.createElement("div");
     top.className = "top";
     const title = document.createElement("b");
-    title.textContent = (rec.kind === "bench" ? "试车台 · " : "赛道 · ") + (rec.title || "记录");
+    const kindLabel = { bench: "试车台 · ", game: "赛道 · ", hybrid: "混动制动 · " }[rec.kind] || "";
+    title.textContent = kindLabel + (rec.title || "记录");
     const when = document.createElement("span");
     when.className = "when";
     when.textContent = new Date(rec.when).toLocaleString("zh-CN", { hour12: false });
@@ -891,7 +893,14 @@ function renderSaved() {
     const inputs = document.createElement("div");
     inputs.className = "inputs";
     const inp = rec.payload ? rec.payload : rec.inputs;
-    if (rec.kind === "bench") {
+    if (rec.kind === "hybrid") {
+      const tag = document.createElement("span");
+      tag.textContent = `SOC ${rec.payload.inputs.socStartKWh} kWh · 车速 ${rec.payload.inputs.startSpeed} m/s · 回落 ${rec.payload.inputs.fallbackW} W · 低附着 μ ${rec.payload.inputs.lowMuRear}`;
+      inputs.append(tag);
+      const tag2 = document.createElement("span");
+      tag2.textContent = `停车线 ${rec.payload.inputs.stopLineM} m · 当前选择 ${rec.payload.inputs.selectedStrategy}`;
+      inputs.append(tag2);
+    } else if (rec.kind === "bench") {
       for (const r of rec.payload.run_inputs) {
         const tag = document.createElement("span");
         tag.textContent = `${r.id}: SOC ${r.inputs.soc_start_kwh} kWh · 踏板 ${(r.inputs.pedal * 100)}% · ${P.LEVEL_NAMES[r.inputs.regen_level]}`;
@@ -911,7 +920,15 @@ function renderSaved() {
 
     const result = document.createElement("div");
     result.className = "inputs";
-    if (rec.kind === "bench") {
+    if (rec.kind === "hybrid") {
+      const f = rec.payload.result.first, s2 = rec.payload.result.second;
+      const t = document.createElement("span");
+      t.textContent = `优先回收：停车 ${f.stopDistanceM.toFixed(1)} m · 入包 ${kwh(f.storedJ)} kWh · 热峰 ${f.peakBrakeTempC.toFixed(0)}°C · 滑移 ${f.slipSteps} 步`;
+      result.append(t);
+      const t2 = document.createElement("span");
+      t2.textContent = `余量分段：停车 ${s2.stopDistanceM.toFixed(1)} m · 入包 ${kwh(s2.storedJ)} kWh · 热峰 ${s2.peakBrakeTempC.toFixed(0)}°C · 滑移 ${s2.slipSteps} 步`;
+      result.append(t2);
+    } else if (rec.kind === "bench") {
       const t = document.createElement("span");
       t.textContent = `核验 ${rec.passed}/${rec.passed + rec.failed} 通过 · 满电储能 ${rec.payload.result.ledger.full.stored_j} J · 接近满电储能 ${rec.payload.result.ledger.near.stored_j} J`;
       result.append(t);
@@ -981,6 +998,21 @@ async function saveGame() {
   $("btn-save").disabled = true;
 }
 
+// Persistence bridge used by the hybrid bench module.
+async function saveHybridRecord(payload) {
+  const digest = await digestOf(payload);
+  state.records.unshift({
+    kind: "hybrid",
+    title: "两策略同输入对比",
+    when: new Date().toISOString(),
+    payload,
+    digest,
+  });
+  state.records = state.records.slice(0, 30);
+  persistRecords(state.records);
+  renderSaved();
+}
+
 // ------------------------------------------------------------------ routing
 function show(view) {
   state.view = view;
@@ -993,6 +1025,7 @@ function show(view) {
   if (view === "start") { heroLast = 0; requestAnimationFrame(drawHeroLoop); }
   if (view === "game") { renderHud(); syncControls(); syncButtons(); }
   if (view === "bench") { renderBench(); renderSaved(); }
+  if (view === "hybrid") { /* hybrid bench renders itself on data load */ }
 }
 
 // ------------------------------------------------------------------ wire up
@@ -1137,4 +1170,5 @@ if (document.fonts && document.fonts.load) {
 }
 requestAnimationFrame(loop);
 loadCase();
+initHybrid({ saveHybrid: saveHybridRecord });
 renderSaved();

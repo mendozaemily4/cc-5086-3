@@ -223,8 +223,34 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius
 .foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; flex-wrap: wrap; }
 .foot .ok { color: var(--ok); font-family: var(--mono); }
 
+/* ------------------------------------------------------------------ hybrid */
+.hybrid-inputs { display: grid; grid-template-columns: repeat(4, 1fr) auto; gap: 12px; align-items: end; }
+.hybrid-inputs label { display: flex; flex-direction: column; gap: 6px; font-size: 11px; color: var(--muted); }
+.hybrid-inputs input { background: var(--panel2); color: var(--ink); border: 1px solid var(--line); border-radius: 9px; padding: 9px 10px; font-family: var(--mono); font-size: 13px; }
+.hybrid-inputs input:focus { outline: none; border-color: var(--regen-dim); }
+.hybrid-input-actions { display: flex; gap: 8px; }
+.hybrid-strategy { grid-template-columns: 1fr 1fr; }
+.hybrid-strategy button { padding: 11px 8px; white-space: nowrap; }
+.hb-grid { display: grid; grid-template-columns: auto 1fr 1fr; gap: 4px 14px; font-size: 12px; align-items: baseline; }
+.hb-card-grid { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 12px; align-items: baseline; }
+.hb-grid .hb-row-label { color: var(--muted); }
+.hb-grid .hb-val { font-family: var(--mono); color: var(--ink); text-align: right; }
+.hb-grid .hb-val.win { color: var(--regen); }
+.hb-grid .hb-val.warn { color: var(--warn); }
+.hb-section-title { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 12px 0 6px; }
+.hb-corner { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; font-size: 12px; }
+.hb-corner b { font-family: var(--mono); }
+.hb-delta-big { font-family: var(--mono); font-size: 22px; color: var(--accent); }
+.hb-line-ok { color: var(--ok); font-weight: 600; }
+.hb-line-bad { color: var(--warn); font-weight: 600; }
+.hb-windowdots { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.hb-windowdots span { font-size: 10px; font-family: var(--mono); padding: 2px 7px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); color: var(--muted); }
+.hb-windowdots span.on { color: var(--regen); border-color: var(--regen-dim); }
+
 /* ------------------------------------------------------------- responsive */
 @media (max-width: 920px) {
+  .hybrid-inputs { grid-template-columns: 1fr 1fr; }
+  .hybrid-strategy { grid-template-columns: 1fr; }
   .hero { grid-template-columns: 1fr; }
   .game-grid { grid-template-columns: 1fr; }
   .entry-cards { grid-template-columns: 1fr; }

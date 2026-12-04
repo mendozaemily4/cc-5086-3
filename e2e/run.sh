@@ -18,3 +18,5 @@ done
 BASE="http://127.0.0.1:${PORT}" node e2e/smoke.mjs
 echo
 BASE="http://127.0.0.1:${PORT}" node e2e/acceptance.mjs
+echo
+BASE="http://127.0.0.1:${PORT}" node e2e/hybrid.mjs
